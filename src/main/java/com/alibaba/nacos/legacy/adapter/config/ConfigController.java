@@ -34,14 +34,12 @@ import com.alibaba.nacos.config.server.exception.ConfigAlreadyExistsException;
 import com.alibaba.nacos.config.server.model.ConfigAdvanceInfo;
 import com.alibaba.nacos.config.server.model.ConfigAllInfo;
 import com.alibaba.nacos.config.server.model.ConfigInfo;
-import com.alibaba.nacos.config.server.model.ConfigInfo4Beta;
 import com.alibaba.nacos.config.server.model.ConfigInfoGrayWrapper;
 import com.alibaba.nacos.config.server.model.ConfigListenState;
 import com.alibaba.nacos.config.server.model.ConfigMetadata;
 import com.alibaba.nacos.config.server.model.ConfigRequestInfo;
 import com.alibaba.nacos.config.server.model.GroupkeyListenserStatus;
 import com.alibaba.nacos.api.config.model.SameConfigPolicy;
-import com.alibaba.nacos.config.server.model.SampleResult;
 import com.alibaba.nacos.config.server.model.form.ConfigForm;
 import com.alibaba.nacos.config.server.model.gray.BetaGrayRule;
 import com.alibaba.nacos.config.server.model.gray.GrayRuleManager;
@@ -51,7 +49,6 @@ import com.alibaba.nacos.config.server.paramcheck.ConfigDefaultHttpParamExtracto
 import com.alibaba.nacos.config.server.paramcheck.ConfigListenerHttpParamExtractor;
 import com.alibaba.nacos.config.server.result.code.ResultCodeEnum;
 import com.alibaba.nacos.config.server.service.ConfigOperationService;
-import com.alibaba.nacos.config.server.service.ConfigSubService;
 import com.alibaba.nacos.config.server.service.repository.ConfigInfoGrayPersistService;
 import com.alibaba.nacos.config.server.service.repository.ConfigInfoPersistService;
 import com.alibaba.nacos.config.server.utils.GroupKey;
@@ -130,16 +127,13 @@ public class ConfigController {
     private NamespacePersistService namespacePersistService;
     
     private final ConfigOperationService configOperationService;
-    
-    private final ConfigSubService configSubService;
-    
+
     public ConfigController(ConfigServletInner inner, ConfigOperationService configOperationService,
-            ConfigSubService configSubService, ConfigInfoPersistService configInfoPersistService,
+            ConfigInfoPersistService configInfoPersistService,
             NamespacePersistService namespacePersistService,
             ConfigInfoGrayPersistService configInfoGrayPersistService) {
         this.inner = inner;
         this.configOperationService = configOperationService;
-        this.configSubService = configSubService;
         this.configInfoPersistService = configInfoPersistService;
         this.namespacePersistService = namespacePersistService;
         this.configInfoGrayPersistService = configInfoGrayPersistService;
@@ -183,7 +177,6 @@ public class ConfigController {
         }
         
         // check tenant
-        final boolean namespaceTransferred = NamespaceUtil.isNeedTransferNamespace(tenant);
         tenant = NamespaceUtil.processNamespaceParameter(tenant);
         ParamUtils.checkTenant(tenant);
         ParamUtils.checkParam(dataId, group, "datumId", content);
@@ -216,8 +209,7 @@ public class ConfigController {
         configRequestInfo.setRequestIpApp(RequestUtil.getAppName(request));
         configRequestInfo.setBetaIps(request.getHeader("betaIps"));
         configRequestInfo.setCasMd5(request.getHeader("casMd5"));
-        configRequestInfo.setNamespaceTransferred(namespaceTransferred);
-        
+
         boolean publishResult = false;
         try {
             publishResult = configOperationService.publishConfig(configForm, configRequestInfo, encryptedDataKeyFinal);
@@ -391,12 +383,9 @@ public class ConfigController {
             @RequestParam(value = "sampleTime", required = false, defaultValue = "1") int sampleTime) throws Exception {
         group = StringUtils.isBlank(group) ? Constants.DEFAULT_GROUP : group;
         tenant = NamespaceUtil.processNamespaceParameter(tenant);
-        SampleResult collectSampleResult = configSubService.getCollectSampleResult(dataId, group, tenant, sampleTime);
+        // ConfigSubService was removed in Nacos 3.3.x, so listener statistics cannot be collected any more.
         GroupkeyListenserStatus gls = new GroupkeyListenserStatus();
         gls.setCollectStatus(200);
-        if (collectSampleResult.getLisentersGroupkeyStatus() != null) {
-            gls.setLisentersGroupkeyStatus(collectSampleResult.getLisentersGroupkeyStatus());
-        }
         return gls;
     }
     
@@ -503,17 +492,16 @@ public class ConfigController {
      * @param dataId dataId string value.
      * @param group  group string value.
      * @param tenant tenant string value.
-     * @return RestResult for ConfigInfo4Beta.
+     * @return RestResult for the beta gray config.
      */
     @GetMapping(params = "beta=true")
     @Secured(action = ActionTypes.READ, signType = SignType.CONFIG)
     @Compatibility(apiType = ApiType.CONSOLE_API, alternatives = "GET ${contextPath:nacos}/v3/console/cs/config/beta")
-    public RestResult<ConfigInfo4Beta> queryBeta(@RequestParam(value = "dataId") String dataId,
+    public RestResult<ConfigInfoGrayWrapper> queryBeta(@RequestParam(value = "dataId") String dataId,
             @RequestParam(value = "group") String group,
             @RequestParam(value = "tenant", required = false, defaultValue = StringUtils.EMPTY) String tenant) {
         try {
             tenant = NamespaceUtil.processNamespaceParameter(tenant);
-            ConfigInfo4Beta configInfo4Beta = null;
             ConfigInfoGrayWrapper beta4Gray = configInfoGrayPersistService.findConfigInfo4Gray(dataId, group, tenant,
                     "beta");
             if (Objects.nonNull(beta4Gray)) {
@@ -521,12 +509,8 @@ public class ConfigController {
                 Pair<String, String> pair = EncryptionHandler.decryptHandler(dataId, encryptedDataKey,
                         beta4Gray.getContent());
                 beta4Gray.setContent(pair.getSecond());
-                configInfo4Beta = new ConfigInfo4Beta();
-                BeanUtils.copyProperties(beta4Gray, configInfo4Beta);
-                configInfo4Beta.setBetaIps(
-                        GrayRuleManager.deserializeConfigGrayPersistInfo(beta4Gray.getGrayRule()).getExpr());
             }
-            return RestResultUtils.success("query beta ok", configInfo4Beta);
+            return RestResultUtils.success("query beta ok", beta4Gray);
         } catch (Throwable e) {
             LOGGER.error("query beta data error", e);
             return RestResultUtils.failed("query beta data error");
@@ -960,8 +944,7 @@ public class ConfigController {
             ConfigAllInfo configAllInfo = configAllInfoList.get(i);
             ConfigForm configForm = transferToConfigForm(configAllInfo, srcUser, targetNamespaceId);
             ConfigRequestInfo configRequestInfo = transferToConfigRequestInfo(request);
-            configRequestInfo.setNamespaceTransferred(namespaceTransferred);
-            if (sameConfigPolicy != SameConfigPolicy.OVERWRITE) {
+                if (sameConfigPolicy != SameConfigPolicy.OVERWRITE) {
                 configRequestInfo.setUpdateForExist(false);
             }
             try {

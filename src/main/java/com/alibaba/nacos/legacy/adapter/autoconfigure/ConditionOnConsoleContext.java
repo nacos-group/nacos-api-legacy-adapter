@@ -18,33 +18,42 @@ package com.alibaba.nacos.legacy.adapter.autoconfigure;
 
 import com.alibaba.nacos.console.NacosConsole;
 import org.springframework.beans.factory.config.BeanDefinition;
+import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.context.annotation.Condition;
 import org.springframework.context.annotation.ConditionContext;
 import org.springframework.core.type.AnnotatedTypeMetadata;
 import org.springframework.beans.factory.support.BeanDefinitionRegistry;
 
 /**
- * Condition that matches when the current Spring context was started with
- * {@link NacosConsole} as the primary application class (e.g. console-only or
- * console child context in merged mode). Uses the registry to detect if any
- * bean definition has NacosConsole as its source or bean class.
+ * Condition that matches the Nacos console context.
+ *
+ * <p>Recognised by a controller type that only the console application component-scans, see
+ * {@link ConditionOnServerWebContext} for details. The main class check is kept as a fallback.
  *
  * @author xiweng.yy
  */
 public class ConditionOnConsoleContext implements Condition {
+    /**
+     * A controller type that is only component-scanned by the Nacos console application.
+     */
+    private static final String CONTEXT_MARKER = "com.alibaba.nacos.console.controller.v3.ConsoleServerStateController";
 
-    private static final String CONSOLE_MAIN_CLASS = NacosConsole.class.getName();
+    private static final String MAIN_CLASS = NacosConsole.class.getName();
 
     @Override
     public boolean matches(ConditionContext context, AnnotatedTypeMetadata metadata) {
-        BeanDefinitionRegistry registry = context.getRegistry();
-        for (String name : registry.getBeanDefinitionNames()) {
-            BeanDefinition bd = registry.getBeanDefinition(name);
+        ConfigurableListableBeanFactory registry = context.getBeanFactory();
+        if (registry != null && ContextBeanResolver.hasBeanOfClass(registry, CONTEXT_MARKER)) {
+            return true;
+        }
+        BeanDefinitionRegistry definitionRegistry = context.getRegistry();
+        for (String name : definitionRegistry.getBeanDefinitionNames()) {
+            BeanDefinition bd = definitionRegistry.getBeanDefinition(name);
             Object source = bd.getSource();
-            if (source instanceof Class && CONSOLE_MAIN_CLASS.equals(((Class<?>) source).getName())) {
+            if (source instanceof Class && MAIN_CLASS.equals(((Class<?>) source).getName())) {
                 return true;
             }
-            if (CONSOLE_MAIN_CLASS.equals(bd.getBeanClassName())) {
+            if (MAIN_CLASS.equals(bd.getBeanClassName())) {
                 return true;
             }
         }
