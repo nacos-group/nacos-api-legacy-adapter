@@ -35,7 +35,7 @@ import org.springframework.core.Ordered;
 @Configuration
 @AutoConfigureOrder(Ordered.LOWEST_PRECEDENCE)
 @Conditional(ConditionOnConsoleContext.class)
-@Import({LegacyAdapterConsoleComponentScanConfiguration.class, LegacyAdapterWebConfigForConsole.class,
+@Import({LegacyAdapterConsoleControllers.class, LegacyAdapterWebConfigForConsole.class,
         ApiCompatibilitySpringConfig.class})
 public class LegacyAdapterConsoleAutoConfiguration {
 }

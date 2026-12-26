@@ -21,9 +21,7 @@ import com.alibaba.nacos.common.utils.NamespaceUtil;
 import com.alibaba.nacos.common.utils.StringUtils;
 import com.alibaba.nacos.config.server.constant.Constants;
 import com.alibaba.nacos.config.server.model.GroupkeyListenserStatus;
-import com.alibaba.nacos.config.server.model.SampleResult;
 import com.alibaba.nacos.config.server.paramcheck.ConfigDefaultHttpParamExtractor;
-import com.alibaba.nacos.config.server.service.ConfigSubService;
 import com.alibaba.nacos.config.server.utils.GroupKey2;
 import com.alibaba.nacos.core.controller.compatibility.Compatibility;
 import com.alibaba.nacos.core.paramcheck.ExtractorManager;
@@ -49,11 +47,11 @@ import java.util.Map;
 @RequestMapping(Constants.LISTENER_CONTROLLER_PATH)
 @ExtractorManager.Extractor(httpExtractor = ConfigDefaultHttpParamExtractor.class)
 public class ListenerController {
-    
-    private final ConfigSubService configSubService;
-    
-    public ListenerController(ConfigSubService configSubService) {
-        this.configSubService = configSubService;
+
+    /**
+     * ConfigSubService was removed in Nacos 3.3.x, so this controller no longer collects listener statistics.
+     */
+    public ListenerController() {
     }
     
     /**
@@ -66,30 +64,10 @@ public class ListenerController {
             @RequestParam(value = "all", required = false) boolean all,
             @RequestParam(value = "tenant", required = false) String tenant,
             @RequestParam(value = "sampleTime", required = false, defaultValue = "1") int sampleTime, ModelMap modelMap) {
-        SampleResult collectSampleResult = configSubService.getCollectSampleResultByIp(ip, sampleTime);
+        // ConfigSubService was removed in Nacos 3.3.x, so listener statistics cannot be collected any more.
         GroupkeyListenserStatus gls = new GroupkeyListenserStatus();
         gls.setCollectStatus(200);
         Map<String, String> configMd5Status = new HashMap<>(100);
-        if (collectSampleResult.getLisentersGroupkeyStatus() == null) {
-            return gls;
-        }
-        Map<String, String> status = collectSampleResult.getLisentersGroupkeyStatus();
-        tenant = NamespaceUtil.processNamespaceParameter(tenant);
-        for (Map.Entry<String, String> config : status.entrySet()) {
-            if (!StringUtils.isBlank(tenant) && config.getKey().contains(tenant)) {
-                configMd5Status.put(config.getKey(), config.getValue());
-                continue;
-            }
-            // Get common config default value, if want to get all config, you need to add "all".
-            if (all) {
-                configMd5Status.put(config.getKey(), config.getValue());
-            } else {
-                String[] configKeys = GroupKey2.parseKey(config.getKey());
-                if (StringUtils.isBlank(configKeys[2])) {
-                    configMd5Status.put(config.getKey(), config.getValue());
-                }
-            }
-        }
         gls.setLisentersGroupkeyStatus(configMd5Status);
         return gls;
     }

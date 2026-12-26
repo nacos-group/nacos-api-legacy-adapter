@@ -17,34 +17,44 @@
 package com.alibaba.nacos.legacy.adapter.autoconfigure;
 
 import org.springframework.beans.factory.config.BeanDefinition;
+import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.beans.factory.support.BeanDefinitionRegistry;
 import org.springframework.context.annotation.Condition;
 import org.springframework.context.annotation.ConditionContext;
 import org.springframework.core.type.AnnotatedTypeMetadata;
 
 /**
- * Condition that matches when the current Spring context was started with
- * NacosServerWebApplication as the primary application class (server or
- * merged server web context). Uses the registry to detect if any bean
- * definition has that class as its source or bean class. Uses class name
- * string to avoid depending on nacos-server module.
+ * Condition that matches the Nacos server web context (server or merged deployment).
+ *
+ * <p>The context is recognised by a controller type that only the server web application component-scans. The
+ * previous check, which looked for the main application class in the bean definitions, no longer matches on Spring
+ * Framework 7 because the main class bean definition exposes neither a class source nor a bean class name. That
+ * check is kept as a fallback for older frameworks.
  *
  * @author xiweng.yy
  */
 public class ConditionOnServerWebContext implements Condition {
+    /**
+     * A service type that is only component-scanned by the Nacos server web application.
+     */
+    private static final String CONTEXT_MARKER = "com.alibaba.nacos.config.server.service.ConfigOperationService";
 
-    private static final String SERVER_WEB_MAIN_CLASS = "com.alibaba.nacos.NacosServerWebApplication";
+    private static final String MAIN_CLASS = "com.alibaba.nacos.NacosServerWebApplication";
 
     @Override
     public boolean matches(ConditionContext context, AnnotatedTypeMetadata metadata) {
-        BeanDefinitionRegistry registry = context.getRegistry();
-        for (String name : registry.getBeanDefinitionNames()) {
-            BeanDefinition bd = registry.getBeanDefinition(name);
+        ConfigurableListableBeanFactory registry = context.getBeanFactory();
+        if (registry != null && ContextBeanResolver.hasBeanOfClass(registry, CONTEXT_MARKER)) {
+            return true;
+        }
+        BeanDefinitionRegistry definitionRegistry = context.getRegistry();
+        for (String name : definitionRegistry.getBeanDefinitionNames()) {
+            BeanDefinition bd = definitionRegistry.getBeanDefinition(name);
             Object source = bd.getSource();
-            if (source instanceof Class && SERVER_WEB_MAIN_CLASS.equals(((Class<?>) source).getName())) {
+            if (source instanceof Class && MAIN_CLASS.equals(((Class<?>) source).getName())) {
                 return true;
             }
-            if (SERVER_WEB_MAIN_CLASS.equals(bd.getBeanClassName())) {
+            if (MAIN_CLASS.equals(bd.getBeanClassName())) {
                 return true;
             }
         }

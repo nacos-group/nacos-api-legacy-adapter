@@ -35,6 +35,6 @@ import org.springframework.core.Ordered;
 @Configuration
 @AutoConfigureOrder(Ordered.LOWEST_PRECEDENCE)
 @Conditional(ConditionOnLegacyAuthPluginNewVersion.class)
-@Import({LegacyAdapterAuthComponentScanConfiguration.class, LegacyAdapterWebConfigForAuth.class})
+@Import({LegacyAdapterAuthControllers.class, LegacyAdapterWebConfigForAuth.class})
 public class LegacyAdapterAuthAutoConfiguration {
 }

@@ -67,7 +67,7 @@ public class HealthController {
     public String getHealth() {
         // TODO UP DOWN WARN
         StringBuilder sb = new StringBuilder();
-        String dbStatus = dataSourceService.getHealth();
+        String dbStatus = dataSourceService.checkMasterWritable() ? HEALTH_UP : HEALTH_DOWN;
         boolean addressServerHealthy = isAddressServerHealthy();
         if (dbStatus.contains(HEALTH_UP) && addressServerHealthy) {
             sb.append(HEALTH_UP);

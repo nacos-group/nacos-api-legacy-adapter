@@ -16,6 +16,7 @@
 
 package com.alibaba.nacos.legacy.adapter.auth;
 
+import com.alibaba.nacos.auth.config.NacosAuthConfigHolder;
 import com.alibaba.nacos.api.model.Page;
 import com.alibaba.nacos.auth.annotation.Secured;
 import com.alibaba.nacos.common.model.RestResultUtils;
@@ -28,7 +29,6 @@ import com.alibaba.nacos.plugin.auth.constant.ActionTypes;
 import com.alibaba.nacos.api.common.ApiType;
 import com.alibaba.nacos.plugin.auth.exception.AccessException;
 import com.alibaba.nacos.plugin.auth.impl.authenticate.IAuthenticationManager;
-import com.alibaba.nacos.plugin.auth.impl.configuration.AuthConfigs;
 import com.alibaba.nacos.plugin.auth.impl.constant.AuthConstants;
 import com.alibaba.nacos.plugin.auth.impl.constant.AuthSystemTypes;
 import com.alibaba.nacos.plugin.auth.impl.persistence.RoleInfo;
@@ -68,14 +68,12 @@ public class LegacyAuthUserController {
 
     private final NacosUserService userDetailsService;
     private final NacosRoleService roleService;
-    private final AuthConfigs authConfigs;
     private final IAuthenticationManager iAuthenticationManager;
 
     public LegacyAuthUserController(NacosUserService userDetailsService, NacosRoleService roleService,
-            AuthConfigs authConfigs, IAuthenticationManager iAuthenticationManager) {
+            IAuthenticationManager iAuthenticationManager) {
         this.userDetailsService = userDetailsService;
         this.roleService = roleService;
-        this.authConfigs = authConfigs;
         this.iAuthenticationManager = iAuthenticationManager;
     }
 
@@ -105,7 +103,7 @@ public class LegacyAuthUserController {
     @PostMapping("/admin")
     @Compatibility(apiType = ApiType.CONSOLE_API, alternatives = "POST ${contextPath:nacos}/v3/auth/user/admin")
     public Object createAdminUser(@RequestParam(required = false) String password) {
-        if (AuthSystemTypes.NACOS.name().equalsIgnoreCase(authConfigs.getNacosAuthSystemType())) {
+        if (AuthSystemTypes.NACOS.name().equalsIgnoreCase(getAuthSystemType())) {
             if (iAuthenticationManager.hasGlobalAdminRole()) {
                 return RestResultUtils.failed(HttpStatus.CONFLICT.value(), "have admin user cannot use it");
             }
@@ -173,11 +171,22 @@ public class LegacyAuthUserController {
     }
 
     /**
+     * Auth type and switch are resolved from the server auth config, as the v3 auth controller does.
+     */
+    private String getAuthSystemType() {
+        return NacosAuthConfigHolder.getInstance().getNacosAuthSystemType();
+    }
+
+    private boolean isAuthEnabled() {
+        return NacosAuthConfigHolder.getInstance().isAnyAuthEnabled();
+    }
+
+    /**
      * Check if current identity can act on the given username (admin or same user).
      */
     private boolean hasPermission(String username, HttpServletRequest request)
             throws HttpSessionRequiredException, AccessException {
-        if (!authConfigs.isAuthEnabled()) {
+        if (!isAuthEnabled()) {
             return true;
         }
         IdentityContext identityContext = RequestContextHolder.getContext().getAuthContext().getIdentityContext();
