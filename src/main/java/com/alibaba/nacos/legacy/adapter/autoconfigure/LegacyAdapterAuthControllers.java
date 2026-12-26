@@ -16,16 +16,21 @@
 
 package com.alibaba.nacos.legacy.adapter.autoconfigure;
 
-import org.springframework.context.annotation.ComponentScan;
+import com.alibaba.nacos.legacy.adapter.auth.LegacyAuthPermissionController;
+import com.alibaba.nacos.legacy.adapter.auth.LegacyAuthRoleController;
+import com.alibaba.nacos.legacy.adapter.auth.LegacyAuthUserController;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 
 /**
- * Component scan for console-only legacy adapter package.
- * Used only when running under NacosConsole.
+ * Explicit registration of the legacy auth controllers.
+ *
+ * <p>See {@link LegacyAdapterConsoleControllers} for why explicit registration is required. The v1 login API is
+ * still provided by the default auth plugin and is not part of this list.
  *
  * @author xiweng.yy
  */
-@Configuration
-@ComponentScan(basePackages = "com.alibaba.nacos.legacy.adapter.console")
-public class LegacyAdapterConsoleComponentScanConfiguration {
+@Configuration(proxyBeanMethods = false)
+@Import({LegacyAuthPermissionController.class, LegacyAuthRoleController.class, LegacyAuthUserController.class})
+public class LegacyAdapterAuthControllers {
 }

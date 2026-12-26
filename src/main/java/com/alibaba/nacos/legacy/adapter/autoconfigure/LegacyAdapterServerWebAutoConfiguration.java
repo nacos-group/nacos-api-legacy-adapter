@@ -28,14 +28,15 @@ import org.springframework.core.Ordered;
  * Auto-configuration for legacy v1/v2 APIs when running under NacosServerWebApplication.
  * When the context was started with NacosServerWebApplication as the primary class
  * (detected via {@link ConditionOnServerWebContext}), registers all legacy controllers
- * (naming, config, core, console) and related filters.
+ * (naming, config, core, console) and related filters by explicit {@link Import}, see
+ * {@link LegacyAdapterServerWebControllers}.
  *
  * @author xiweng.yy
  */
 @Configuration
 @AutoConfigureOrder(Ordered.LOWEST_PRECEDENCE)
 @Conditional(ConditionOnServerWebContext.class)
-@Import({LegacyAdapterServerWebComponentScanConfiguration.class, LegacyAdapterWebConfigForServer.class,
+@Import({LegacyAdapterServerWebControllers.class, LegacyAdapterWebConfigForServer.class,
         ApiCompatibilitySpringConfig.class})
 public class LegacyAdapterServerWebAutoConfiguration {
 }
